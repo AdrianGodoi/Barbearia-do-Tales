@@ -174,10 +174,10 @@ function days(){
 const DAYS=days();
 const key=d=>d.toISOString().slice(0,10);
 
-function busy(dk,bar,t){
-  let h=0;const s=dk+bar+t;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;
-  return h%100<32;
-}
+const SK='tales-agendados';
+function loadB(){try{return JSON.parse(localStorage.getItem(SK))||[]}catch(e){return []}}
+let BOOKED=loadB();
+function busy(dk,bar,t){return BOOKED.includes(dk+'|'+t)}
 function slotList(d){
   const end=d.getDay()===6?17:19;const out=[];
   for(let m=9*60;m<end*60;m+=30){
@@ -246,6 +246,9 @@ $('confirm').onclick=()=>{
   $('waB').href=url;
   $('modal').classList.add('on');
   try{window.open(url,'_blank','noopener')}catch(e){}
+  BOOKED.push(S.day+'|'+S.time);
+  try{localStorage.setItem(SK,JSON.stringify(BOOKED))}catch(e){}
+  S.time=null;render();
 };
 const closeM=()=>$('modal').classList.remove('on');
 $('closeB').onclick=closeM;
