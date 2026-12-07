@@ -174,10 +174,27 @@ function days(){
 const DAYS=days();
 const key=d=>d.toISOString().slice(0,10);
 
+const SB_URL='https://wxgpectftzwsxgazsqws.supabase.co';
+const SB_KEY='sb_publishable_Eky0BapHnipJTtuD-FE8-Q_Ai5jwXm_'; // chave publica (segura no site)
 const SK='tales-agendados';
 function loadB(){try{return JSON.parse(localStorage.getItem(SK))||[]}catch(e){return []}}
 let BOOKED=loadB();
 function busy(dk,bar,t){return BOOKED.includes(dk+'|'+t)}
+async function fetchBooked(){
+  try{
+    const r=await fetch(SB_URL+'/rest/v1/agendamentos?select=data,horario&data=gte.'+key(new Date()),{headers:{apikey:SB_KEY}});
+    if(!r.ok)throw new Error(r.status);
+    const nb=(await r.json()).map(x=>x.data+'|'+String(x.horario).slice(0,5));
+    if(JSON.stringify(nb)!==JSON.stringify(BOOKED)){BOOKED=nb;render();}
+  }catch(e){}
+}
+async function reservar(d,t){
+  try{
+    const r=await fetch(SB_URL+'/rest/v1/agendamentos',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({data:d,horario:t})});
+    if(r.status===409)return 'taken';
+    return r.ok?'ok':'error';
+  }catch(e){return 'error'}
+}
 function slotList(d){
   const end=d.getDay()===6?17:19;const out=[];
   for(let m=9*60;m<end*60;m+=30){
@@ -229,7 +246,7 @@ $('tel').addEventListener('input',e=>{
   e.target.value=v;
 });
 
-$('confirm').onclick=()=>{
+$('confirm').onclick=async()=>{
   const nome=$('nome').value.trim(),tel=$('tel').value.replace(/\D/g,'');
   let m='';
   if(!S.svc)m='Escolha um serviço.';
@@ -244,9 +261,17 @@ $('confirm').onclick=()=>{
   const msg=`Olá, Tales! Aqui é o ${nome}. Gostaria de confirmar meu agendamento:\n\n✂️ Serviço: ${sv.n}\n📅 Data: ${WD[d.getDay()]}, ${d.getDate()} de ${MO[d.getMonth()]}\n🕘 Horário: ${S.time}\n💰 Valor: ${brl(sv.p)}\n📱 Meu WhatsApp: ${$('tel').value}\n\nPode confirmar? Obrigado!`;
   const url='https://wa.me/'+WA+'?text='+encodeURIComponent(msg);
   $('waB').href=url;
+  const dia=S.day,hora=S.time,btn=$('confirm');
+  btn.disabled=true;btn.textContent='Confirmando...';
+  const res=await reservar(dia,hora);
+  btn.disabled=false;btn.textContent='Confirmar pelo WhatsApp';
+  if(res==='taken'){
+    $('err').textContent='Esse horário acabou de ser reservado por outra pessoa. Escolha outro, por favor.';
+    S.time=null;await fetchBooked();render();return;
+  }
   $('modal').classList.add('on');
   try{window.open(url,'_blank','noopener')}catch(e){}
-  BOOKED.push(S.day+'|'+S.time);
+  if(!BOOKED.includes(dia+'|'+hora))BOOKED.push(dia+'|'+hora);
   try{localStorage.setItem(SK,JSON.stringify(BOOKED))}catch(e){}
   S.time=null;render();
 };
@@ -255,6 +280,7 @@ $('closeB').onclick=closeM;
 $('newB').onclick=()=>{closeM();Object.assign(S,{svc:null,bar:'tales',day:null,time:null});$('nome').value='';$('tel').value='';render();$('agendar').scrollIntoView()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
 render();
+fetchBooked();setInterval(fetchBooked,30000);
 </script>
 </body>
 </html>
